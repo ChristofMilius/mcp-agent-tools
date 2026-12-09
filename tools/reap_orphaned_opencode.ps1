@@ -66,12 +66,15 @@
     pwsh -NoProfile -WindowStyle Hidden -File .\reap_orphaned_opencode.ps1
 
 .NOTES
-    Register at logon (run once, elevated not required). The task needs an
-    absolute path, so substitute this repo's checkout path for <repo>:
+    Register at logon (run once, elevated not required). The task runs the VBS
+    launcher (GUI-subsystem, no console) with a 30 s logon delay to avoid the
+    logon-race dialog/wedged-task failure mode. Substitute this repo's checkout
+    path for <repo>:
 
-        $a = New-ScheduledTaskAction -Execute pwsh -Argument `
-            "-NoProfile -WindowStyle Hidden -File `"<repo>\tools\reap_orphaned_opencode.ps1`""
+        $a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument `
+            "`"<repo>\tools\reap_orphaned_opencode-launcher.vbs`""
         $t = New-ScheduledTaskTrigger -AtLogOn
+        $t.Delay = 'PT30S'
         Register-ScheduledTask -TaskName 'OpenCode-MCP-Reaper' -Action $a -Trigger $t `
             -Description 'Reap orphaned opencode servers so MCP processes are released'
 

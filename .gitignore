@@ -7,6 +7,7 @@
 !tools/__init__.py
 !tools/launch_check.py
 !tools/reap_orphaned_opencode.ps1
+!tools/reap_orphaned_opencode-launcher.vbs
 !tests/
 !tests/__init__.py
 !tests/test_launch_check.py

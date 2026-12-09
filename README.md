@@ -88,29 +88,41 @@ residue of a run that has already ended:
 Only the orphaned server is ever signalled, and only when all of these hold:
 its command line matches `serve --service`, its parent PID is no longer live,
 it has been continuously orphaned for `-GraceSeconds` (15 s), and it is not the
-watcher itself. The MCP children are never killed directly — they exit on
+watcher itself. The MCP children are never killed directly - they exit on
 their own on EOF, and killing a launcher would orphan its interpreter instead.
 
-Register it once at logon (no elevation required):
+The scheduled task runs `tools/reap_orphaned_opencode-launcher.vbs` via
+`wscript.exe` (GUI-subsystem, no console window). The launcher resolves `pwsh`
+by absolute path first (`C:\Program Files\PowerShell\7\pwsh.exe`, then the x86
+location) with a `pwsh.exe` fallback, verifies the worker script exists, retries
+the worker up to 5 times with a 5 s pause, and appends outcomes to
+`%LOCALAPPDATA%\opencode-mcp-reaper\launcher.log`. It never raises a dialog
+(`On Error Resume Next`) and exits with code 1 on failure.
+
+Register it once at logon (no elevation required for a current-user task). The
+30 s delay avoids a logon race where the trigger fires before the desktop/shell
+is ready (which can surface a `wscript` "Permission denied" dialog and wedge the
+task in `Running` / 0x41301):
 
 ```powershell
-$a = New-ScheduledTaskAction -Execute pwsh -Argument `
-    "-NoProfile -WindowStyle Hidden -File `"<repo>\tools\reap_orphaned_opencode.ps1`""
+$a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument `
+    "`"<repo>\tools\reap_orphaned_opencode-launcher.vbs`""
 $t = New-ScheduledTaskTrigger -AtLogOn
+$t.Delay = 'PT30S'
 Register-ScheduledTask -TaskName 'OpenCode-MCP-Reaper' -Action $a -Trigger $t `
     -Description 'Reap orphaned opencode servers so MCP processes are released'
 ```
 
-Before registering — or after any change — run one pass by hand:
+Before registering - or after any change - run one pass by hand:
 
 ```powershell
 pwsh -NoProfile -File .\tools\reap_orphaned_opencode.ps1 -Once -DryRun
 ```
 
-`-DryRun` logs every decision and kills nothing. The log is append-only at
-`%LOCALAPPDATA%\opencode-mcp-reaper\reaper.log`, one line per event
-(`ORPHAN` / `REAP` / `REAPED`). A running instance never reloads the script
-from disk, so restart the scheduled task after editing it.
+`-DryRun` logs every decision and kills nothing. The worker log is append-only at
+`%LOCALAPPDATA%\opencode-mcp-reaper\reaper.log`; the launcher log is
+`%LOCALAPPDATA%\opencode-mcp-reaper\launcher.log`. A running instance never
+reloads the script from disk, so restart the scheduled task after editing it.
 
 ## Config reloads kill ad-hoc MCP servers
 
