@@ -73,6 +73,47 @@ configuration:
 python -m unittest
 ```
 
+### Launch shape: `uv --project`, plus `cwd`
+
+The checker accepts one launch shape: `uv --project <tool-dir> run <target>`,
+where `<target>` is `python -m <package>` or the tool's console script, optionally
+followed by its subcommand. Two properties of that rule have each cost a
+confusing `FAIL`, so they are worth stating outright.
+
+**`--project` does not change the working directory.** It picks where to find
+`pyproject.toml`, `uv.lock`, `.venv` and `.python-version`; nothing else. `uv run
+--directory <dir>` changes directory *and*, as a consequence, discovers the
+project there — same interpreter either way, but a different standing place for
+the server process. A harness entry therefore needs `cwd` alongside `--project`:
+
+```json
+{
+  "command": "uv",
+  "args": ["--project", "<tool-dir>", "run", "<console-script>", "<subcommand>"],
+  "cwd": "<tool-dir>"
+}
+```
+```
+
+With both set the two flags are interchangeable in effect. Without `cwd`,
+`--project` leaves the server in whatever directory the harness started from, and
+anything resolved lazily against the process cwd — relative output paths,
+`Path("data/...")`, a `.env` found by walking up from cwd — resolves somewhere
+else. Settings anchored to the package location are unaffected; `mcp-agent-tts`
+pins its `.env` to the package path for exactly that reason.
+
+**`--no-sync` cannot fit a checker-clean entry.** It is a `uv run` flag, so it
+must follow `run` — the slot the checker reserves for the launch target. Leaving
+it out costs one environment check per spawn (0.17 s measured here), which makes
+it an optimisation, not a requirement. Harness examples elsewhere in the stack,
+including the `mcp-agent-tts` README, still show `uv run --no-sync --directory`;
+that form runs fine, it just cannot be validated by this checker.
+
+A divergence at the first argument — `--directory` where `--project` belongs — is
+deliberately not auto-repaired by `--apply`, which only handles path-spelling and
+target-form near-misses. Expect a plain `invalid-launch` `FAIL` and edit the flag
+by hand.
+
 ## Reaper
 
 `tools/reap_orphaned_opencode.ps1` releases what opencode leaves behind when its
