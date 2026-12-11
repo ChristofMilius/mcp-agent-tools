@@ -15,16 +15,6 @@
 schema = 1
 
 [[tool]]
-name = "mcp-agent-chatterbox"
-directory = "mcp_agent_chatterbox"
-repository = "https://github.com/ChristofMilius/mcp-agent-chatterbox.git"
-branch = "master"
-project_name = "mcp-agent-chatterbox"
-script_name = "mcp-agent-chatterbox"
-target_module = "mcp_agent_chatterbox:main"
-purpose = "To be retired soon - replaced by the Chatterbox backend module in mcp-agent-tts. Legacy local GPU text-to-speech server."
-
-[[tool]]
 name = "mcp-agent-docparser"
 directory = "mcp_agent_docparser"
 repository = "https://github.com/ChristofMilius/mcp-agent-docparser.git"
